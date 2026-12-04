@@ -1,8 +1,9 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-<path android:fillColor="#102448" android:pathData="M20,4H88Q104,4 104,20V88Q104,104 88,104H20Q4,104 4,88V20Q4,4 20,4Z"/>
-<path android:strokeColor="#FBBF24" android:strokeWidth="4" android:strokeLineCap="round" android:pathData="M25,32L78,12"/>
-<path android:fillColor="#F59E0B" android:pathData="M20,32H88Q94,32 94,38V67Q94,73 88,73H20Q14,73 14,67V38Q14,32 20,32Z"/>
-<path android:fillColor="#0EA5E9" android:pathData="M22,40H86V50H22Z"/>
-<path android:fillColor="#102448" android:pathData="M35,54A8,8 0,1 0,35 70A8,8 0,1 0,35 54M72,54A8,8 0,1 0,72 70A8,8 0,1 0,72 54"/>
-<path android:strokeColor="#FFFFFF" android:strokeWidth="2.5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M27,94V81H33Q39,81 39,86Q39,89 33,89H27M33,89L39,94 M51,94V86H46Q42,86 42,90Q42,94 46,94H51 M64,81V94H59Q55,94 55,90Q55,86 59,86H64 M68,86L73,94L78,86M73,94L70,98 M86,86Q81,86 81,90Q81,94 86,94Q91,94 91,90Q91,86 86,86Z"/>
+<path android:fillColor="#E9EDF2" android:pathData="M0,0H108V108H0Z"/>
+<path android:fillColor="#101D29" android:pathData="M18,16H90Q96,16 96,22V78Q96,84 90,84H18Q12,84 12,78V22Q12,16 18,16Z"/>
+<path android:strokeColor="#67E8F9" android:strokeWidth="3" android:fillColor="#00000000" android:pathData="M28,30H40V46H28V38H40M48,30H60V46H48ZM70,30H82V46H70Z"/>
+<path android:strokeColor="#94A3B8" android:strokeWidth="2" android:pathData="M23,54V64M31,54V60M39,54V64M47,54V60M55,54V64M63,54V60M71,54V64M79,54V60M87,54V64"/>
+<path android:strokeColor="#991B1B" android:strokeWidth="3" android:pathData="M39,51V68"/>
+<path android:fillColor="#14B8A6" android:pathData="M49,70L49,80L60,75Z"/>
+<path android:strokeColor="#102448" android:strokeWidth="1.8" android:fillColor="#00000000" android:pathData="M27,99V89H33Q37,89 37,93Q37,95 33,95H27M33,95L38,99M41,99L45,89L49,99M43,96H47M53,99V89H57Q62,89 62,94Q62,99 57,99ZM65,89L70,94L75,89M70,94V99M79,89H85V99H79Z"/>
 </vector>
