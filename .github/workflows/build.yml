@@ -15,6 +15,38 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Build Android FFmpeg with LAME and TLS
+        shell: bash
+        run: |
+          set -euxo pipefail
+          sdkmanager "ndk;28.2.13676358"
+          export TOOLCHAIN="$ANDROID_HOME/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64"
+          export PATH="$TOOLCHAIN/bin:$PATH"
+          ROOT="$PWD"
+          mkdir -p "$ROOT/app/src/main/jniLibs/arm64-v8a"
+          cd "$RUNNER_TEMP"
+          curl -fL --retry 3 https://downloads.sourceforge.net/project/lame/lame/3.100/lame-3.100.tar.gz -o lame.tar.gz
+          tar xf lame.tar.gz
+          cd lame-3.100
+          CC=aarch64-linux-android26-clang AR=llvm-ar RANLIB=llvm-ranlib CFLAGS="-fPIC" ./configure --host=aarch64-linux-android --disable-shared --enable-static --disable-frontend --prefix="$RUNNER_TEMP/lame"
+          make -j2
+          make install
+          cd "$RUNNER_TEMP"
+          curl -fL https://www.openssl.org/source/openssl-3.5.4.tar.gz -o ssl.tar.gz
+          tar xf ssl.tar.gz
+          cd openssl-3.5.4
+          export ANDROID_NDK_ROOT="$ANDROID_HOME/ndk/28.2.13676358"
+          ./Configure android-arm64 -D__ANDROID_API__=26 no-shared no-tests --prefix="$RUNNER_TEMP/ssl"
+          make -j2
+          make install_sw
+          cd "$RUNNER_TEMP"
+          curl -fL https://ffmpeg.org/releases/ffmpeg-7.1.1.tar.xz -o ffmpeg.tar.xz
+          tar xf ffmpeg.tar.xz
+          cd ffmpeg-7.1.1
+          export PKG_CONFIG_PATH="$RUNNER_TEMP/lame/lib/pkgconfig:$RUNNER_TEMP/ssl/lib/pkgconfig:$RUNNER_TEMP/ssl/lib64/pkgconfig"
+          ./configure --target-os=android --arch=aarch64 --enable-cross-compile --cc=aarch64-linux-android26-clang --cxx=aarch64-linux-android26-clang++ --ar=llvm-ar --nm=llvm-nm --ranlib=llvm-ranlib --strip=llvm-strip --enable-libmp3lame --enable-openssl --disable-doc --disable-debug --disable-ffplay --disable-ffprobe --disable-avdevice --enable-pic --extra-cflags="-I$RUNNER_TEMP/lame/include -I$RUNNER_TEMP/ssl/include" --extra-ldflags="-L$RUNNER_TEMP/lame/lib -L$RUNNER_TEMP/ssl/lib -L$RUNNER_TEMP/ssl/lib64 -Wl,-z,max-page-size=16384" --pkg-config-flags=--static
+          make -j2 ffmpeg
+          cp ffmpeg "$ROOT/app/src/main/jniLibs/arm64-v8a/libffmpeg_exec.so"
       - run: gradle :app:assembleDebug --stacktrace
       - run: cp app/build/outputs/apk/debug/app-debug.apk Radyo.apk
       - uses: actions/upload-artifact@v4
