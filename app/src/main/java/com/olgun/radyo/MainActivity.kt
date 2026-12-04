@@ -1,0 +1,79 @@
+package com.olgun.radyo
+import android.app.Activity
+import android.app.AlertDialog
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.content.ComponentName
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.widget.*
+import android.view.View
+import android.view.Gravity
+import android.text.TextWatcher
+import android.text.Editable
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import org.json.JSONArray
+import java.net.URL
+import java.net.URLEncoder
+class MainActivity: Activity(){
+ data class Station(val id:String,val name:String,val url:String,val icon:String,val country:String,val tags:String)
+ private val stations=mutableListOf<Station>()
+ private val favorites=mutableSetOf<String>()
+ private val prefs by lazy { getSharedPreferences("radio",0) }
+ private var controller:MediaController?=null
+ private var future:com.google.common.util.concurrent.ListenableFuture<MediaController>?=null
+ private lateinit var grid:GridLayout
+ private lateinit var search:EditText
+ private lateinit var now:TextView
+ private lateinit var play:Button
+ private lateinit var status:TextView
+ private var mode="Tümü"
+ private var filter=""
+ private var selected:Station?=null
+ private var visible= listOf<Station>()
+ private val handler=Handler(Looper.getMainLooper())
+ private var dark=false
+ private val navy=Color.rgb(12,34,72)
+ private fun dp(n:Int)=(n*resources.displayMetrics.density).toInt()
+ private fun bg(c:Int,r:Int=12)=GradientDrawable().apply{setColor(c);cornerRadius=dp(r).toFloat()}
+ private fun label(s:String,size:Float=16f,color:Int=navy)=TextView(this).apply{text=s;textSize=size;setTextColor(color);gravity=Gravity.CENTER}
+ private fun button(s:String,action:()->Unit)=Button(this).apply{text=s;isAllCaps=false;setOnClickListener{action()}}
+ override fun onCreate(b:Bundle?){super.onCreate(b); favorites.addAll(prefs.getStringSet("favorites",emptySet())?:emptySet());dark=prefs.getBoolean("dark",false);build();connect();load()}
+ private fun connect(){val f=MediaController.Builder(this,SessionToken(this,ComponentName(this,RadioService::class.java))).buildAsync();future=f;f.addListener({try{controller=f.get();controller?.addListener(object:Player.Listener{override fun onEvents(player:Player,events:Player.Events){refresh()}});refresh()}catch(e:Exception){status.text="Oynatıcı bağlantısı kurulamadı"}},mainExecutor)}
+ private fun build(){
+ val fg=if(dark) Color.WHITE else navy
+ val root=LinearLayout(this).apply{orientation=1;setPadding(dp(10),dp(12),dp(10),dp(8));setBackgroundColor(if(dark) 0xff101827.toInt() else 0xfff1f5f9.toInt());fitsSystemWindows=true}
+ setContentView(root)
+ val head=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL}
+ head.addView(button("☰"){options()});head.addView(label("◉ RADYO",28f,fg),LinearLayout.LayoutParams(0,dp(54),1f));head.addView(button("⚙"){options()});root.addView(head)
+ search=EditText(this).apply{hint="Radyo istasyonu ara...";setSingleLine();setTextColor(fg);setHintTextColor(Color.GRAY);setPadding(dp(12),0,dp(12),0);background=bg(if(dark) 0xff25334a.toInt() else 0xffe2e8f0.toInt())};root.addView(search,LinearLayout.LayoutParams(-1,dp(48)))
+ search.addTextChangedListener(object:TextWatcher{override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){};override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){render()};override fun afterTextChanged(s:Editable?){} })
+ val tabs=LinearLayout(this);for(t in listOf("Tümü","Favoriler","Ülkeler","Türler"))tabs.addView(button(t){mode=t;filter="";if(t=="Ülkeler"||t=="Türler")choose(t) else render()},LinearLayout.LayoutParams(0,dp(52),1f));root.addView(tabs)
+ status=label("İstasyonlar yükleniyor…",12f,fg);root.addView(status)
+ val scroll=ScrollView(this);grid=GridLayout(this).apply{columnCount=3};scroll.addView(grid);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
+ val panel=LinearLayout(this).apply{orientation=1;background=bg(navy);setPadding(dp(8),dp(8),dp(8),dp(8))}
+ now=label("Radyo seçiniz",18f,Color.WHITE);panel.addView(now)
+ val controls=LinearLayout(this).apply{gravity=Gravity.CENTER};controls.addView(button("◀"){step(-1)});play=button("▶"){controller?.let{if(it.isPlaying)it.pause() else it.play()}};controls.addView(play);controls.addView(button("▶▶"){step(1)});panel.addView(controls)
+ val volume=SeekBar(this).apply{max=100;progress=100;setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{override fun onProgressChanged(s:SeekBar?,p:Int,u:Boolean){if(u)controller?.volume=p/100f};override fun onStartTrackingTouch(s:SeekBar?){};override fun onStopTrackingTouch(s:SeekBar?){} })};panel.addView(volume);root.addView(panel);root.addView(label("Muhammed Yusuf OLGUN",12f,fg));render();refresh()
+ }
+ private fun load(){Thread{var data:JSONArray?=null;for(host in listOf("de1.api.radio-browser.info","nl1.api.radio-browser.info","at1.api.radio-browser.info")){try{val conn=URL("https://"+host+"/json/stations/search?hidebroken=true&order=votes&reverse=true&limit=500").openConnection();conn.connectTimeout=8000;conn.readTimeout=12000;conn.setRequestProperty("User-Agent","OlgunRadyo/1.0");data=JSONArray(conn.getInputStream().bufferedReader().use{it.readText()});val tr=URL("https://"+host+"/json/stations/bycountrycodeexact/TR?hidebroken=true&order=votes&reverse=true&limit=300").openConnection();tr.connectTimeout=8000;tr.readTimeout=12000;val a=JSONArray(tr.getInputStream().bufferedReader().use{it.readText()});for(i in 0 until data.length())a.put(data.getJSONObject(i));data=a;break}catch(e:Exception){}}
+ val result=mutableListOf<Station>();data?.let{a->for(i in 0 until a.length()){val o=a.getJSONObject(i);val u=o.optString("url_resolved");if(u.startsWith("http"))result.add(Station(o.optString("stationuuid"),o.optString("name").trim(),u,o.optString("favicon"),o.optString("country"),o.optString("tags")))}}
+ runOnUiThread{stations.clear();stations.addAll(result.distinctBy{it.id});render();if(stations.isEmpty())status.text="Bağlantı kurulamadı. Menüden tekrar deneyin."}
+ }.start()}
+ private fun choose(t:String){val a=if(t=="Ülkeler")stations.map{it.country} else stations.flatMap{it.tags.split(",")};val choices=a.filter{it.isNotBlank()}.distinct().sorted().toTypedArray();AlertDialog.Builder(this).setTitle(t).setItems(choices){_,i->filter=choices[i];render()}.show()}
+ private fun render(){if(!::grid.isInitialized)return;val q=search.text.toString();visible=stations.filter{it.name.contains(q,true)&&(mode!="Favoriler"||it.id in favorites)&&(filter.isEmpty()||if(mode=="Ülkeler")it.country==filter else it.tags.split(",").contains(filter))};grid.removeAllViews();status.text=visible.size.toString()+" istasyon";val w=(resources.displayMetrics.widthPixels-dp(26))/3
+ for(s in visible.take(300)){val card=LinearLayout(this).apply{orientation=1;setPadding(dp(4),dp(4),dp(4),dp(4));background=bg(if(dark)0xff25334a.toInt() else Color.WHITE);setOnClickListener{start(s)}}
+ val image=ImageView(this).apply{scaleType=ImageView.ScaleType.FIT_CENTER;setBackgroundColor(0xffe2e8f0.toInt());setImageResource(android.R.drawable.ic_media_play)};card.addView(image,LinearLayout.LayoutParams(-1,dp(65)));if(s.icon.startsWith("https://"))icons.execute{try{val c=URL(s.icon).openConnection();c.connectTimeout=3000;c.readTimeout=3000;val bmp=c.getInputStream().use{android.graphics.BitmapFactory.decodeStream(it)};if(bmp!=null)runOnUiThread{image.setImageBitmap(bmp)}}catch(e:Exception){}}
+ val name=label(s.name,13f,if(dark)Color.WHITE else navy);name.maxLines=2;card.addView(name,LinearLayout.LayoutParams(-1,dp(36)));card.addView(label(if(s.id in favorites)"♥" else "♡",22f,0xffdc2626.toInt()).apply{setOnClickListener{if(!favorites.add(s.id))favorites.remove(s.id);prefs.edit().putStringSet("favorites",favorites.toSet()).apply();render()}},LinearLayout.LayoutParams(-1,dp(30)));grid.addView(card,GridLayout.LayoutParams().apply{width=w;height=dp(140);setMargins(dp(1),dp(2),dp(1),dp(2))})}}
+ private val icons=java.util.concurrent.Executors.newFixedThreadPool(4)
+ private fun start(s:Station){selected=s;controller?.let{it.setMediaItem(MediaItem.Builder().setUri(s.url).setMediaMetadata(MediaMetadata.Builder().setTitle(s.name).build()).build());it.prepare();it.play()};refresh()}
+ private fun refresh(){if(!::now.isInitialized)return;val p=controller;now.text=(p?.mediaMetadata?.title?:selected?.name?:"Radyo seçiniz").toString()+when{p?.isPlaying==true->" • Canlı yayın";p?.playbackState==Player.STATE_BUFFERING->" • Bağlanıyor";p?.playerError!=null->" • Yayın hatası";else->""};play.text=if(p?.isPlaying==true)"Ⅱ" else "▶"}
+ private fun step(d:Int){if(visible.isNotEmpty()){val i=visible.indexOf(selected);start(visible[(i+d+visible.size)%visible.size])}}
+ private fun options(){AlertDialog.Builder(this).setTitle("Radyo").setItems(arrayOf("Tema değiştir","Uyku zamanlayıcısı","Listeyi yenile","Yayın adresi ekle")){_,i->when(i){0->{dark=!dark;prefs.edit().putBoolean("dark",dark).apply();build()};1->{val mins=intArrayOf(15,30,60,90);AlertDialog.Builder(this).setTitle("Dakika").setItems(mins.map{it.toString()}.toTypedArray()){_,j->handler.postDelayed({controller?.pause()},mins[j]*60000L)}.show()};2->load();3->{val input=EditText(this);input.hint="https://...";AlertDialog.Builder(this).setTitle("Yayın adresi").setView(input).setPositiveButton("Dinle"){_,_->val u=input.text.toString();if(u.startsWith("https://")||u.startsWith("http://"))start(Station(u,"Özel radyo",u,"","",""))}.setNegativeButton("İptal",null).show()}}}.show()}
+ override fun onDestroy(){future?.let{MediaController.releaseFuture(it)};icons.shutdownNow();super.onDestroy()}
+}
