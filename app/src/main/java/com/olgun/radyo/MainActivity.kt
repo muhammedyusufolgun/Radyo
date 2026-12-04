@@ -41,7 +41,7 @@ class MainActivity: Activity(){
  private val fmPattern=Regex("(?<![0-9])(?:8[7-9]|9[0-9]|10[0-8])[.,][0-9]{1,2}(?![0-9])(?:\\s*MHz)?",RegexOption.IGNORE_CASE)
  private fun frequency(s:Station?):String= s?.let{fmPattern.find(it.name)?.value?.replace(Regex("(?i)\\s*MHz"),"")?.replace(',','.')}?:"ONLINE"
  private fun cleanName(name:String)=fmPattern.replace(name,"").replace(Regex("\\(\\s*\\)|\\[\\s*\\]"),"").replace(Regex("\\s+")," ").trim(' ','-','–','|',':','/','(',')')
- private fun stationLabel(s:Station)="("+frequency(s)+") "+cleanName(s.name)
+ private fun stationLabel(s:Station)=cleanName(s.name)
  
  private fun stationPicker(){val choices=mutableListOf("Yerel radyolar","Tüm radyolar");if(stations.any{it.id in favorites})choices.add("Favori radyolar");AlertDialog.Builder(this).setTitle("Radyo kanalları").setItems(choices.toTypedArray()){_,i->when(i){0->provincePicker();1->channelList(null);2->showFavorites()}}.setNegativeButton("Geri",null).show()}
  private fun provincePicker(){val cities=stations.map{it.state}.filter{it.isNotBlank()}.distinct().sortedWith(collator);if(cities.isEmpty()){AlertDialog.Builder(this).setTitle("Yerel radyolar").setMessage(if(loading)"Kanallar yükleniyor." else "İl bilgisi bulunan yerel kanal yok.").setPositiveButton("Yenile"){_,_->load();stationPicker()}.setNegativeButton("Geri"){_,_->stationPicker()}.setOnCancelListener{stationPicker()}.show();return};AlertDialog.Builder(this).setTitle("İl seçiniz").setItems(cities.toTypedArray()){_,i->channelList(cities[i])}.setNegativeButton("Geri"){_,_->stationPicker()}.setOnCancelListener{stationPicker()}.show()}
